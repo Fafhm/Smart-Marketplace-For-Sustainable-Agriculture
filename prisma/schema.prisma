@@ -1,0 +1,178 @@
+// Smart Marketplace for Sustainable Agriculture — core data model
+// Covers: Users/Farmers, Farms & certifications, Products & sustainability
+// tags, Orders, Reviews, Verification requests (see README requirements FR-1..FR-27)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  BUYER
+  FARMER
+  ADMIN
+}
+
+enum ListingStatus {
+  DRAFT
+  PENDING_APPROVAL
+  ACTIVE
+  SOLD_OUT
+  ARCHIVED
+  FLAGGED
+}
+
+enum OrderStatus {
+  PLACED
+  CONFIRMED
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  DISPUTED
+}
+
+enum VerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum DeliveryMethod {
+  DELIVERY
+  FARM_PICKUP
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         Role     @default(BUYER)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  farm          Farm?
+  orders        Order[]
+  reviews       Review[]
+  notifications Notification[]
+}
+
+model Farm {
+  id             String   @id @default(cuid())
+  ownerId        String   @unique
+  owner          User     @relation(fields: [ownerId], references: [id])
+  name           String
+  description    String?
+  // PostGIS can be adopted later; MVP stores lat/lng for location filtering
+  latitude       Float?
+  longitude      Float?
+  region         String?
+  // Farming methods, e.g. ["organic", "regenerative", "hydroponic"]
+  methods        String[]
+  photoUrls      String[]
+  story          String?
+  isVerified     Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  products            Product[]
+  verificationRequest VerificationRequest?
+}
+
+model Certification {
+  id            String   @id @default(cuid())
+  farmId        String
+  farm          Farm     @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  name          String // e.g. "EU Organic", "USDA Organic"
+  documentUrl   String
+  verified      Boolean  @default(false)
+  submittedAt   DateTime @default(now())
+}
+
+model VerificationRequest {
+  id          String             @id @default(cuid())
+  farmId      String             @unique
+  farm        Farm               @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  status      VerificationStatus @default(PENDING)
+  reviewedBy  String?
+  reviewedAt  DateTime?
+  notes       String?
+  createdAt   DateTime           @default(now())
+}
+
+model Product {
+  id             String        @id @default(cuid())
+  farmId         String
+  farm           Farm          @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  name           String
+  description    String
+  category       String // vegetables, fruits, grains, seeds, eco-inputs, packaged
+  price          Decimal       @db.Decimal(10, 2)
+  unit           String // kg, bundle, piece
+  stockQty       Int
+  harvestDate    DateTime?
+  photoUrls      String[]
+  // Sustainability tags: organic, pesticide-free, carbon-smart, water-efficient, fair-trade
+  sustainabilityTags String[]
+  status         ListingStatus @default(PENDING_APPROVAL)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  orderItems OrderItem[]
+  reviews    Review[]
+}
+
+model Order {
+  id             String         @id @default(cuid())
+  buyerId        String
+  buyer          User           @relation(fields: [buyerId], references: [id])
+  status         OrderStatus    @default(PLACED)
+  deliveryMethod DeliveryMethod @default(DELIVERY)
+  shippingAddress String?
+  subtotal       Decimal        @db.Decimal(10, 2)
+  shippingCost   Decimal        @db.Decimal(10, 2) @default(0)
+  total          Decimal        @db.Decimal(10, 2)
+  paymentRef     String? // payment gateway reference (PCI data never stored)
+  co2SavedKg     Float? // simple estimated impact per order (FR-23)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  items OrderItem[]
+}
+
+model OrderItem {
+  id          String  @id @default(cuid())
+  orderId     String
+  order       Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId   String
+  product     Product @relation(fields: [productId], references: [id])
+  quantity    Int
+  unitPrice   Decimal @db.Decimal(10, 2)
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  rating    Int // 1..5
+  comment   String?
+  createdAt DateTime @default(now())
+
+  @@unique([userId, productId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  type      String // order_placed, order_shipped, etc.
+  payload   Json?
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+}
