@@ -1,11 +1,13 @@
 "use client";
 
+import PageHeading from "@/components/PageHeading";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { getCart, removeFromCart, clearCart, CartItem } from "@/lib/cart";
 
 export default function CartPage() {
-  const [items, setItems] = useState<CartItem[]>([]);
+  const [items, setItems] = useState<CartItem[] | null>(null);
 
   useEffect(() => {
     const refresh = () => setItems(getCart());
@@ -14,38 +16,66 @@ export default function CartPage() {
     return () => window.removeEventListener("cart-changed", refresh);
   }, []);
 
+  if (!items)
+    return (
+      <p className="empty-state" role="status">
+        Loading cart…
+      </p>
+    );
+
   const total = items.reduce((s, i) => s + i.price * i.quantity, 0);
 
   return (
-    <div>
-      <h1>Your Cart</h1>
+    <>
+      <PageHeading title="Your cart" description="Review what you’ve picked before checking out." />
       {items.length === 0 ? (
-        <p>Your cart is empty. <Link href="/marketplace">Browse the marketplace</Link>.</p>
+        <div className="empty-state">
+          <h2>Your cart is empty</h2>
+          <Link href="/marketplace" className="btn-primary">
+            Browse the marketplace
+          </Link>
+        </div>
       ) : (
-        <>
-          <table>
-            <thead><tr><th>Product</th><th>Qty</th><th>Price</th><th>Subtotal</th><th /></tr></thead>
-            <tbody>
-              {items.map((i) => (
-                <tr key={i.productId}>
-                  <td>{i.name}</td>
-                  <td>{i.quantity} {i.unit}</td>
-                  <td>${i.price}</td>
-                  <td>${(i.price * i.quantity).toFixed(2)}</td>
-                  <td>
-                    <button onClick={() => { removeFromCart(i.productId); setItems(getCart()); }}>Remove</button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p style={{ marginTop: 16 }}><strong>Total: ${total.toFixed(2)}</strong></p>
-          <div style={{ display: "flex", gap: 12 }}>
-            <Link href="/checkout" className="btn-primary">Checkout</Link>
-            <button onClick={() => { clearCart(); setItems([]); }}>Clear cart</button>
-          </div>
-        </>
+        <div className="shop-layout">
+          <ul className="card cart-list">
+            {items.map((item) => (
+              <li key={item.productId}>
+                <div>
+                  <Link href={`/products/${item.productId}`}>{item.name}</Link>
+                  <p className="muted">
+                    {item.quantity} × ${item.price.toFixed(2)} / {item.unit}
+                  </p>
+                </div>
+                <div className="cart-item-total">
+                  <strong>${(item.price * item.quantity).toFixed(2)}</strong>
+                  <button
+                    type="button"
+                    className="text-button"
+                    aria-label={`Remove ${item.name}`}
+                    onClick={() => removeFromCart(item.productId)}
+                  >
+                    Remove
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <aside className="card order-summary">
+            <h2>Order summary</h2>
+            <p className="summary-line">
+              <span>Subtotal</span>
+              <strong>${total.toFixed(2)}</strong>
+            </p>
+            <p className="muted">Delivery or pickup is selected at checkout.</p>
+            <Link href="/checkout" className="btn-primary stretch">
+              Continue to checkout
+            </Link>
+            <button type="button" className="text-button" onClick={clearCart}>
+              Clear cart
+            </button>
+          </aside>
+        </div>
       )}
-    </div>
+    </>
   );
 }

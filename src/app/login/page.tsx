@@ -1,5 +1,8 @@
 "use client";
 
+import PageHeading from "@/components/PageHeading";
+import Link from "next/link";
+
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -22,20 +25,56 @@ export default function LoginPage() {
       return;
     }
     const user = await res.json();
-    router.push(user.role === "FARMER" ? "/dashboard/farmer" : user.role === "ADMIN" ? "/dashboard/admin" : "/marketplace");
+    const returnToCheckout = new URLSearchParams(window.location.search).get("next") === "/checkout";
+    const dashboard =
+      user.role === "FARMER"
+        ? "/dashboard/farmer"
+        : user.role === "ADMIN"
+          ? "/dashboard/admin"
+          : "/marketplace";
+    router.push(returnToCheckout ? "/checkout" : dashboard);
     router.refresh();
   }
 
   return (
-    <div style={{ maxWidth: 380, margin: "40px auto" }}>
-      <h1>Log in</h1>
-      <form onSubmit={submit}>
-        <label>Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
-        <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
-        {error ? <p className="error">{error}</p> : null}
-        <button className="btn-primary" type="submit">Log in</button>
-      </form>
-      <p className="muted" style={{ marginTop: 12 }}>No account? Use the Join button in the header.</p>
+    <div className="auth-layout">
+      <div className="auth-image" aria-hidden="true" />
+      <section className="auth-content">
+        <PageHeading title="Log in" description="Welcome back to GreenMarket." />
+        <form onSubmit={submit}>
+          <label>
+            Email
+            <input
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+          </label>
+          <label>
+            Password
+            <input
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+          </label>
+          {error ? (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          ) : null}
+          <button className="btn-primary stretch" type="submit">
+            Log in
+          </button>
+        </form>
+        <p className="auth-alternate muted">
+          New to GreenMarket? <Link href="/register">Create an account</Link>
+        </p>
+      </section>
     </div>
   );
 }

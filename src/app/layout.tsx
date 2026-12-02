@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import SiteNavigation from "../components/SiteNavigation";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -12,22 +13,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body>
+        <a className="skip-link" href="#main-content">Skip to content</a>
         <header className="site-header">
           <Link href="/" className="brand">
-            🌱 GreenMarket
+            <span className="brand-mark" aria-hidden="true">g.</span> GreenMarket
           </Link>
-          <nav>
-            <Link href="/marketplace">Marketplace</Link>
-            <Link href="/cart">Cart</Link>
-            <Link href="/dashboard/farmer">Farmer Hub</Link>
-            <Link href="/dashboard/admin">Admin</Link>
-            <Link href="/login">Login</Link>
-            <Link href="/register" className="btn-primary">
-              Join
-            </Link>
-          </nav>
+          <SiteNavigation />
         </header>
-        <main className="container">{children}</main>
+        <main id="main-content" className="container" tabIndex={-1}>{children}</main>
         <footer className="site-footer">
           <p>
             Supporting climate-smart agriculture — shop local, eat sustainable.
